@@ -819,7 +819,7 @@ dialog input[type=checkbox],dialog input[type=radio],.drawer input[type=checkbox
 <input type="file" id="fileImp" accept=".json,application/json" class="hidden">
 <div id="printArea"></div>
 
-<script id="syncCfgEmb" type="application/json">null</script>
+<script id="syncCfgEmb" type="application/json">{"apiKey": "AIzaSyClC-AVE2Q0770fmHUNn3ZszsqmfwTk2jE", "authDomain": "gestaodeaudiencias-8cdfb.firebaseapp.com", "projectId": "gestaodeaudiencias-8cdfb", "storageBucket": "gestaodeaudiencias-8cdfb.firebasestorage.app", "messagingSenderId": "567310604128", "appId": "1:567310604128:web:2799e22f4a6b141101b005", "dominio": "painel-2vara.local"}</script>
 <script id="dados" type="application/json">{"versao":3,"salvoEm":"1970-01-01T00:00:00.000Z","registros":[]}</script>
 <script>
 /* =====================================================================
@@ -3164,7 +3164,7 @@ function abrirCfg(tab){
     const ct=e.target.closest('[data-cfgtab]'); if(ct){ abrirCfg(ct.dataset.cfgtab); return; }
     const ph=e.target.closest('[data-ph]'); if(ph){ const ta=box.querySelector('#cmTexto'), s=ta.selectionStart??ta.value.length, ins=`{{${ph.dataset.ph}}}`; ta.value=ta.value.slice(0,s)+ins+ta.value.slice(ta.selectionEnd??s); ta.focus(); ta.selectionStart=ta.selectionEnd=s+ins.length; DB.config.modelos.find(x=>x.id===cfgModelo).texto=ta.value; salvar(); return; }
     const b=e.target.closest('[data-c]'); if(!b||b.tagName==='INPUT'||b.tagName==='SELECT') return; const k=b.dataset.c;
-    if(['aladd','alconta','aldel','alsenha','syok','sycopy','sydesc','syregras','syre','syrest'].includes(k)){ acaoCfgSync(k,b,box); return; }
+    if(['aladd','alconta','aldel','alsenha','syok','sycopy','sydesc','syregras','syre','syrest','sypub'].includes(k)){ acaoCfgSync(k,b,box); return; }
     if(k==='feradd'){ const v=box.querySelector('#ferNovo').value; if(v&&!DB.config.feriados.includes(v)){ DB.config.feriados.push(v); salvar(); abrirCfg('pauta'); } }
     if(k==='ferdel'){ DB.config.feriados.sort().splice(+b.dataset.i,1); salvar(); abrirCfg('pauta'); }
     if(k==='tiposRest'){ DB.config.tiposAud={}; mudou(); abrirCfg('tipos'); }
@@ -3232,10 +3232,12 @@ function abrirEstat(){
 
 /* ---------- ferramentas, backup ---------- */
 function baixar(nome,conteudo,tipo){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([conteudo],{type:tipo})); a.download=nome; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500); }
-function baixarHTML(){ DB.config.ultimoBackup=new Date().toISOString(); gravar();
+function baixarHTML(pub){ pub=pub===true; if(pub&&!(typeof nuvem==='function'&&nuvem())){ toast('Ligue o painel ao banco online antes de gerar a versão para publicar.'); return; }
+  if(!pub){ DB.config.ultimoBackup=new Date().toISOString(); gravar(); }
   let pg=PAGINA; { const a='<script id="syncCfgEmb" type="application/json">', i=pg.indexOf(a), j=pg.indexOf('<\/script>',i); const c=typeof syncCfg==='function'?syncCfg():null; if(i>=0) pg=pg.slice(0,i+a.length)+JSON.stringify(c&&c.projectId?Object.assign({},c,{manual:undefined}):null)+pg.slice(j); }
   const ini='<script id="dados" type="application/json">', i=pg.indexOf(ini), j=pg.indexOf('<\/script>',i);
-  const dd=Object.assign({},DB,{chat:[]});
+  const dd=pub?{versao:3,salvoEm:'1970-01-01T00:00:00.000Z',registros:[]}:Object.assign({},DB,{chat:[]});
+  if(pub){ baixar('index.html',pg.slice(0,i+ini.length)+JSON.stringify(dd)+pg.slice(j),'text/html'); toast('index.html gerado (sem dados, com a conexão ao banco). Envie ao GitHub.'); return; }
   baixar(`Pauta_Audiencias_2Vara_${hojeISO()}.html`,pg.slice(0,i+ini.length)+JSON.stringify(dd).replace(/<\//g,'<\\/')+pg.slice(j),'text/html'); renderBackup(); toast('Painel baixado com os dados atuais.'); }
 function baixarJSON(){ DB.config.ultimoBackup=new Date().toISOString(); gravar(); baixar(`backup_pauta_audiencias_${hojeISO()}.json`,JSON.stringify(DB,null,1),'application/json'); renderBackup(); }
 document.getElementById('fileImp').onchange=async e=>{ const f=e.target.files[0]; if(!f) return;
@@ -3257,11 +3259,11 @@ document.getElementById('btnTools').onclick=e=>{
     <hr><div class="mh">Inteligência artificial</div><button data-t="ia">${ico('ia',14)} Ler processos com IA (PDF)…</button>
     <hr><div class="mh">Calendário e Agenda Google</div><button data-t="cal">${ico('cal2',14)} Calendário completo <span class="cnt">C</span></button><button data-t="gimp">${ico('subir',14)} Importar da Agenda Google (.ics)…</button><button data-t="gexp">${ico('agenda',14)} Exportar para a Agenda Google (.ics)…</button>
     <hr><div class="mh">Relatórios</div><button data-t="est">${ico('barras',14)} Estatísticas</button>
-    <hr><div class="mh">Salvar e exportar</div><button data-t="html">${ico('salvar',14)} Baixar painel atualizado (.html)</button><button data-t="json">${ico('salvar',14)} Exportar backup (.json)</button><button data-t="imp">${ico('subir',14)} Importar backup ou pauta da v2 (.json)…</button>
+    <hr><div class="mh">Salvar e exportar</div><button data-t="html">${ico('salvar',14)} Baixar painel atualizado (.html)</button><button data-t="pub">${ico('subir',14)} Gerar index.html para o site (sem dados)</button><button data-t="json">${ico('salvar',14)} Exportar backup (.json)</button><button data-t="imp">${ico('subir',14)} Importar backup ou pauta da v2 (.json)…</button>
     <hr><button data-t="lix">${ico('lixo',14)} Lixeira (${DB.lixeira.length})</button><button data-t="cfg">${ico('gear',14)} Ajustes</button>`);
   m.onclick=ev=>{ const b=ev.target.closest('[data-t]'); if(!b) return; fecharMenu();
     ({sug:()=>dialogoSugerir(null),busca:abrirBusca,tar:abrirTarefas,cump:()=>exportarCumprimentoDia(diaSel),gdoc:()=>copiarCumprimentoDia(diaSel),print:()=>imprimirPauta(diaSel),tv:()=>abrirTV(diaSel),est:abrirEstat,
-      html:baixarHTML,json:baixarJSON,imp:()=>document.getElementById('fileImp').click(),lix:abrirLixeira,cfg:()=>abrirCfg('geral'),cal:()=>abrirCalendario('mes',diaSel),gimp:abrirImportarAgenda,ia:()=>abrirIA(),gexp:dialogoExportarAgenda})[b.dataset.t](); };
+      html:()=>baixarHTML(),pub:()=>baixarHTML(true),json:baixarJSON,imp:()=>document.getElementById('fileImp').click(),lix:abrirLixeira,cfg:()=>abrirCfg('geral'),cal:()=>abrirCalendario('mes',diaSel),gimp:abrirImportarAgenda,ia:()=>abrirIA(),gexp:dialogoExportarAgenda})[b.dataset.t](); };
 };
 
 /* ---------- desfazer / refazer ---------- */
@@ -3665,7 +3667,8 @@ function cfgSyncHTML(){
     <textarea readonly id="fbRegras" style="min-height:220px;font-family:ui-monospace,Consolas,monospace;font-size:12px">${esc(regrasFirestore())}</textarea>
     <button class="btn sm" data-c="syregras" style="margin-top:6px">Copiar regras</button>
     <div class="hint" style="margin-top:6px">No Firebase também precisa estar ativo: <b>Authentication → Sign-in method → E-mail/senha</b> (no painel de presos já está).</div></div>
-  <div class="cfgsec"><h4>Publicar para a equipe</h4><div class="hint">Depois de conectar, use <b>Ferramentas → Baixar painel atualizado</b>: o arquivo sai com a configuração embutida. Publique-o (por exemplo no GitHub Pages, como o painel de presos) ou envie o arquivo aos colegas — quem abrir cai direto na tela de login, ligado ao banco online.</div></div>`;
+  <div class="cfgsec"><h4>Publicar no site (GitHub Pages)</h4><div class="hint">Gere o <b>index.html</b> abaixo e envie ao repositório do site. Ele sai <b>sem nenhum processo dentro</b> (os dados vêm do banco online depois do login) e já ligado ao banco: quem abrir o endereço cai na tela de login. Não publique o “painel atualizado com os dados”: o site é público e o arquivo traria os processos.</div>
+    <button class="btn sm pri" data-c="sypub" style="margin-top:6px" ${nuvem()?'':'disabled'}>Gerar index.html para o site</button></div>`;
 }
 async function acaoCfgSync(k,b,box){
   if(k==='aladd'){ if(!souAdmin()) return true; const u=norm(box.querySelector('#alU').value).toLowerCase().replace(/\s+/g,''), n=box.querySelector('#alN').value.trim(), p=box.querySelector('#alP').value;
@@ -3681,6 +3684,7 @@ async function acaoCfgSync(k,b,box){
   if(k==='sydesc'){ if(await confirmar('Desconectar do banco online?','Este computador volta a guardar os dados só localmente. Nada é apagado do banco.','Desconectar',true)){ await sairFirebase(); setSyncCfg(null); try{ localStorage.setItem(SYNC_KEY,JSON.stringify({manual:true})); }catch(e){} location.reload(); } return true; }
   if(k==='syregras'){ copiarTexto(regrasFirestore(),'Regras copiadas.'); return true; }
   if(k==='syre'){ (SYNC.on?empurrar():iniciarSync(true)).then(()=>abrirCfg('sync')); return true; }
+  if(k==='sypub'){ baixarHTML(true); return true; }
   if(k==='syrest'){ ligarViaRest(!viaRestLigada()); abrirCfg('sync'); return true; }
   return false;
 }
