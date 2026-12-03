@@ -748,6 +748,9 @@ dialog input[type=checkbox],dialog input[type=radio],.drawer input[type=checkbox
 .fab .ico{flex:none}
 .chd .btn{padding:4px 7px}
 #lock .lockbox h2{text-align:center}
+.iapecas{display:flex;flex-direction:column;gap:2px;margin-top:4px;font-size:12px}
+.iapecas>div{display:grid;grid-template-columns:minmax(0,1fr) auto 110px;gap:10px;padding:3px 6px;border-radius:6px;background:var(--surface-2)}
+.iapecas b{font-family:ui-monospace,Consolas,monospace;font-size:11.5px}
 
 </style>
 </head>
@@ -828,7 +831,7 @@ dialog input[type=checkbox],dialog input[type=radio],.drawer input[type=checkbox
    ===================================================================== */
 const PAGINA = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
 const CHAVE = 'pauta-audiencias-2vara-afonso-claudio-v3';
-const VERSAO = 'v3.4 · 14/11/2026';
+const VERSAO = 'v3.5 · 03/12/2026';
 const DIA = 864e5;
 const HOJE = new Date(); HOJE.setHours(0,0,0,0);
 const iso = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -1820,6 +1823,8 @@ function heroDrawer(r){
 }
 function renderDrawer(r){
   const T=tipoDe(r.tipo);
+  const _ob=drawer.querySelector('.dbody'), _mesmo=_ob&&drawer.dataset.rid===r.id&&drawer.dataset.tab===drTab, _y=_mesmo?_ob.scrollTop:0;
+  drawer.dataset.rid=r.id; drawer.dataset.tab=drTab;
   drawer.style.setProperty('--gc',T.cor);
   let corpo='';
   if(drTab==='dados') corpo=formDadosHTML(r,'edit')+`
@@ -1833,6 +1838,7 @@ function renderDrawer(r){
     <div class="sec"><h3>${ico('doc',14)} Observações</h3><textarea data-f="obs" placeholder="Anotações internas…">${esc(r.obs)}</textarea></div>
     <div class="sec" data-sec="tarefas"><h3>${ico('ok',14)} Tarefas</h3><div class="tasks" id="tkList"></div>
       <div class="taskadd"><input id="tkTxt" placeholder="Nova tarefa (ex.: requisitar militares)"><select id="tkResp"><option value="">Responsável…</option>${equipe().map(p=>`<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</select><input type="date" id="tkPrazo"><button class="btn sm pri" data-x="tkadd">＋ Adicionar</button></div></div>
+    ${T.crimes?`<div class="sec" data-sec="fatos"><h3>${ico('livro',14)} ${r.tipo.startsWith('inf')?'Fatos da representação':'Fatos da denúncia'}</h3><textarea class="big" data-f="fatos" placeholder="Cole aqui o trecho dos fatos (ou use o botão IA para ler o PDF)…">${esc(r.fatos)}</textarea></div>`:''}
     <div class="sec"><h3>Ações</h3><div class="acts"><button class="btn" data-x="dup">${ico('copiar',14)} Duplicar</button><button class="btn" data-x="resultado">${ico('ok',14)} Registrar resultado</button><span style="flex:1"></span><button class="btn danger" data-x="del">${ico('lixo',14)} Mover para a lixeira</button></div></div>`;
   if(drTab==='cump') corpo=cumpHTML(r);
   if(drTab==='docs') corpo=docsHTML(r);
@@ -1850,6 +1856,7 @@ function renderDrawer(r){
   const gb=drawer.querySelector('#drGcal'); if(gb) gb.onclick=()=>abrirNoGoogle(r);
   drawer.querySelector('#drCopy').onclick=()=>copiarTexto(r.proc,'Nº copiado: '+r.proc);
   const body=drawer.querySelector('.dbody');
+  if(_mesmo) body.scrollTop=_y;
   if(drTab==='dados'){ ligarForm(body,r,(tipoMudou)=>{ salvar(); if(tipoMudou){ if(r.data) aplicarOrdem(r.data); renderDrawer(r); } else atualizaHead(r); }); renderTarefas(r); }
   if(drTab==='cump') ligarCump(body,r);
   if(drTab==='docs') ligarDocs(body,r);
@@ -1956,7 +1963,6 @@ function cumpHTML(r){
   </div></div>`:''}
   <div class="sec"><h3>${ico('doc',14)} Peças e IDs</h3><div id="pcList">${r.pecas.map((p,i)=>`<div class="pecarow" data-pc="${i}"><input data-pcf="nome" value="${esc(p.nome)}" placeholder="Peça"><input data-pcf="id" value="${esc(p.id)}" placeholder="ID / páginas"><button class="btn ghost sm" data-pcdel="${i}">${ico('lixo',13)}</button></div>`).join('')}</div>
     <div class="addrow">${PECAS_SUG.filter(n=>!r.pecas.some(p=>p.nome===n)).map(n=>`<button class="addbtn" data-addpc="${esc(n)}">＋ ${esc(n)}</button>`).join('')}<button class="addbtn" data-addpc="">＋ outra</button></div></div>
-  ${T.crimes?`<div class="sec"><h3>${ico('livro',14)} ${r.tipo.startsWith('inf')?'Fatos da representação':'Fatos da denúncia'}</h3><textarea class="big" data-rf="fatos" placeholder="Cole aqui o trecho dos fatos…">${esc(r.fatos)}</textarea></div>`:''}
   <div class="sec"><h3>${ico('link',14)} Link e observações</h3><div class="fgrid">
     <div class="fld full"><label>Link da videoconferência</label><input data-cf="link" value="${esc(c.link||'')}" placeholder="${esc(AJ().link||'https://…')}"><span class="hint">Vazio = usa o link padrão de Ajustes (se houver).</span></div>
     <div class="fld full"><label>Observações e alertas (saem destacados no documento)</label><textarea data-cf="obs">${esc(c.obs||'')}</textarea></div></div></div>
@@ -2770,6 +2776,7 @@ const IA_API='https://generativelanguage.googleapis.com';
 function iaCfg(){ let o={}; try{ o=JSON.parse(localStorage.getItem(IA_LS)||'{}'); }catch(e){} return Object.assign({key:'',modelo:'gemini-flash-latest',ciente:false,paralelo:2,modelos:[]},o); }
 function iaSalvar(o){ try{ localStorage.setItem(IA_LS,JSON.stringify(o)); }catch(e){} }
 
+const IA_PECAS=['Denúncia','Aditamento à denúncia','Recebimento da denúncia','Citação do réu','Resposta à acusação','Rol de testemunhas da acusação','Rol de testemunhas da defesa','Antecedentes criminais (FAC / certidão)','Laudo pericial','Laudo de exame de corpo de delito','Laudo toxicológico / químico','Laudo de arma / material bélico','Boletim de ocorrência','Auto de prisão em flagrante','Inquérito policial / relatório final','Decisão de prisão / medidas cautelares','Medida protetiva de urgência','Despacho que designou a audiência','Ciência do MP da audiência','Intimação da defesa da audiência','Intimação do réu da audiência','Requisição / intimação de policiais','Carta precatória','Outra'];
 function iaSchema(){
   const S=(d)=>({type:'STRING',description:d}), B=(d)=>({type:'BOOLEAN',description:d});
   const ids=tiposAtivos().map(t=>t.id);
@@ -2789,8 +2796,9 @@ function iaSchema(){
     data_fatos:S('Data dos fatos (dd/mm/aaaa)'),
     numero_bu:S('Número do BU / boletim de ocorrência / inquérito'),
     pendencias:S('Pendências relevantes para a audiência (réu não citado, testemunha não localizada, laudo pendente, carta precatória, etc.), se houver'),
-    paginas:S('IDs ou páginas das peças usadas (denúncia, rol, resposta à acusação, recebimento)')
-  },required:['processo','tipo_audiencia','crimes','reus','vitimas','testemunhas','advogados','defesa','reu_preso','fatos']};
+    pecas:{type:'ARRAY',description:'Peças localizadas nos autos, com o ID do documento no PJe e as páginas do PDF',items:{type:'OBJECT',properties:{tipo:{type:'STRING',enum:IA_PECAS},id:S('ID do documento no PJe (o número que aparece como "Num. 123456789" no rodapé da página, ou o ID da árvore de documentos). Só os dígitos.'),paginas:S('Páginas do PDF onde a peça está (ex.: 12-18)'),data:S('Data da peça (dd/mm/aaaa)'),descricao:S('Complemento curto: qual laudo, de qual réu, conteúdo da certidão, etc.')},required:['tipo']}},
+    taxonomia:{type:'OBJECT',description:'Conferência da taxonomia (assuntos/classe cadastrados no PJe) com os fatos e a capitulação da denúncia',properties:{cadastrada:S('Assunto(s) e classe exatamente como cadastrados na capa/autuação do PJe'),imputacao:S('Capitulação da denúncia (artigos imputados)'),confere:B('true se os assuntos cadastrados correspondem aos crimes imputados na denúncia'),divergencia:S('Se não confere: o que está errado ou faltando'),sugestao:S('Assunto(s) que deveriam estar cadastrados, pela Tabela Processual Unificada do CNJ')},required:['confere']},
+  },required:['processo','tipo_audiencia','crimes','reus','vitimas','testemunhas','advogados','defesa','reu_preso','fatos','pecas','taxonomia']};
 }
 function iaPrompt(multi){
   const tipos=tiposAtivos().map(t=>`- ${t.id}: ${t.nome}`).join('\n');
@@ -2807,6 +2815,8 @@ Regras:
 7. Tipo de audiência: escolha um destes códigos (normalmente "aij" para ação penal com denúncia recebida; "jecrim_prel" para TCO/JECrim antes da transação; "inf_apres" para representação de ato infracional; "juri" só após pronúncia):
 ${tipos}
 8. Fatos: copie INTEGRALMENTE o texto da narrativa dos fatos da denúncia (ou representação/queixa/TCO), palavra por palavra, sem resumir nem omitir trechos, mantendo os parágrafos. Se houver aditamento à denúncia, inclua também o texto do aditamento ao final, precedido de "ADITAMENTO:".
+9. Peças: localize nos autos e liste em "pecas", cada uma com o ID do PJe (número "Num." do rodapé ou o ID da árvore de documentos) e as páginas do PDF: denúncia (e aditamentos), recebimento, citação, resposta à acusação, róis de testemunhas da acusação e da defesa, antecedentes criminais (FAC, certidões), todos os laudos (corpo de delito, toxicológico, arma, perícias), BO, auto de prisão em flagrante, relatório do inquérito, decisões de prisão ou medidas protetivas, despacho que designou a audiência, ciência do MP da audiência, intimações da defesa e do réu, requisição de policiais e cartas precatórias. Se uma peça aparecer mais de uma vez (ex.: dois laudos), liste cada uma. Não invente IDs: se não achar, deixe "".
+10. Taxonomia: compare os assuntos/classe cadastrados no PJe (capa ou autuação) com os crimes efetivamente imputados na denúncia. Marque "confere": false quando faltar crime, sobrar assunto, ou o assunto não corresponder à capitulação (ex.: cadastrado "Ameaça" mas a denúncia imputa art. 24-A da Lei 11.340), explique a divergência e sugira o(s) assunto(s) corretos da Tabela Processual Unificada do CNJ.
 ${multi?`
 
 VÁRIOS PROCESSOS: podem ter sido anexados vários PDFs (um por processo, ou mais de um PDF do mesmo processo). Responda com UM ÚNICO ARRAY JSON, com um objeto por PROCESSO (agrupe os PDFs do mesmo número), na ordem dos anexos. Mesmo que seja um processo só, responda com um array de um elemento.
@@ -2880,6 +2890,8 @@ function iaNormalizar(x,nomeArq){
   o.nReus=Math.max(o.reus.length,tipoDe(o.tipo).crimes?1:0); o.nVitimas=o.vitimas.length; o.nTestemunhas=o.testemunhas.length;
   o.fatos=String(x.fatos||'').trim(); o.classe=CLASSES.find(c=>norm(c)===norm(x.classe||''))||'';
   o.classeTxt=String(x.classe||''); o.assuntos=String(x.assuntos||''); o.bu=String(x.numero_bu||''); o.dataFatos=String(x.data_fatos||''); o.pend=String(x.pendencias||''); o.pags=String(x.paginas||'');
+  o.pecas=(Array.isArray(x.pecas)?x.pecas:[]).filter(c=>c&&(c.tipo||c.id)).map(c=>({tipo:String(c.tipo||'Outra'),id:String(c.id||'').replace(/^\s*(ID|Num\.?)\s*/i,'').trim(),paginas:String(c.paginas||'').trim(),data:String(c.data||'').trim(),desc:String(c.descricao||'').trim()}));
+  const tx=x.taxonomia||{}; o.tax={cadastrada:String(tx.cadastrada||x.assuntos||''),imputacao:String(tx.imputacao||''),confere:tx.confere!==false,divergencia:String(tx.divergencia||''),sugestao:String(tx.sugestao||''),informada:!!x.taxonomia};
   o.unidade=(o.reus.find(r=>r.preso&&r.unidade_prisional)||{}).unidade_prisional||'';
   o.uso=x._uso; o.existe=o.proc?DB.registros.find(r=>r.proc===o.proc&&!r.resultado)||null:null; o.inc=true;
   return o;
@@ -2898,7 +2910,10 @@ function iaAplicar(o,alvo){
   o.crimes.forEach(c=>{ if(!todosCrimes().some(t=>t.v===c)) DB.config.crimesExtra.push({v:c,g:grupoAuto(c),art:'',pts:10}); });
   const nota=`Lido por IA (Gemini) em ${br(hojeISO())}${o.arq?' — '+o.arq:''}.${o.pend?'\nPendências apontadas: '+o.pend:''}${o.dataFatos?'\nData dos fatos: '+o.dataFatos:''}`;
   let r=alvo;
+  let K0=null;
   if(r){ // completa a existente sem apagar o que já foi feito
+    /* já designada (ex.: veio da Agenda Google): o horário e a duração marcados não mudam */
+    if(r.data&&!r.resultado){ K0=+r.K||0; if(!r.horaFixa){ const h0=horaDe(r); if(h0) r.horaFixa=toHora(h0.ini); } }
     if(!r.proc&&o.proc) r.proc=o.proc;
     if(o.crimes.length&&(!r.crimes.length||r.gcalUid)) r.crimes=o.crimes;
     if(o.defesa&&(!r.defesa||r.gcalUid)) r.defesa=o.defesa;
@@ -2914,8 +2929,20 @@ function iaAplicar(o,alvo){
   const C=r.campos=r.campos||{}; if(o.classe&&!C.classe) C.classe=o.classe; if(o.assuntos&&!C.assuntos) C.assuntos=o.assuntos; if(o.bu&&!C.bu) C.bu=o.bu; if(o.unidade&&!C.unidade) C.unidade=o.unidade;
   r.obs=(r.obs?r.obs+'\n\n':'')+nota;
   if(o.pend) (r.tarefas=r.tarefas||[]).push({id:uid(),texto:'Verificar pendências apontadas pela IA: '+trunc(o.pend,160),resp:EU,prazo:'',feita:false,criadaEm:hojeISO(),autor:EU});
+  /* peças e IDs localizados */
+  r.pecas=r.pecas||[];
+  (o.pecas||[]).forEach(c=>{ const nome=c.tipo+(c.desc&&!/^(Denúncia|Recebimento|Resposta|Citação)/.test(c.tipo)?' — '+c.desc:''), idTxt=[c.id?'ID '+c.id:'',c.paginas?'pág. '+c.paginas:'',c.data].filter(Boolean).join(' · ');
+    if(r.pecas.some(x=>x.nome===nome&&(x.id===idTxt||(c.id&&String(x.id).includes(c.id))))) return;
+    const vazio=r.pecas.find(x=>x.nome===nome&&!x.id); if(vazio) vazio.id=idTxt; else r.pecas.push({nome,id:idTxt}); });
+  /* conferência da taxonomia */
+  if(o.tax&&o.tax.informada){
+    r.obs+=`\nTaxonomia: ${o.tax.confere?'confere com a denúncia':'DIVERGENTE'}${o.tax.cadastrada?' — cadastrada: '+o.tax.cadastrada:''}${o.tax.imputacao?' — imputação: '+o.tax.imputacao:''}${!o.tax.confere&&o.tax.divergencia?'\n  '+o.tax.divergencia:''}${!o.tax.confere&&o.tax.sugestao?'\n  Sugestão: '+o.tax.sugestao:''}`;
+    if(!o.tax.confere){ r.tarefas.push({id:uid(),texto:'Retificar a taxonomia no PJe'+(o.tax.sugestao?': '+trunc(o.tax.sugestao,120):'')+(o.tax.divergencia?' ('+trunc(o.tax.divergencia,100)+')':''),resp:EU,prazo:'',feita:false,criadaEm:hojeISO(),autor:EU});
+      if(!r.etiquetas.includes('Taxonomia a corrigir')) r.etiquetas.push('Taxonomia a corrigir'); if(!DB.config.etiquetas.some(x=>x.v==='Taxonomia a corrigir')) DB.config.etiquetas.push({v:'Taxonomia a corrigir',cor:'#e34948'}); }
+  }
   if(!r.etiquetas.includes('Lido por IA')) r.etiquetas.push('Lido por IA');
   recalcular(r);
+  if(K0!=null){ r.K=K0; r.Kman=K0!==r.Kcalc; }
   const bl=blocoObs(r); r.obs=r.obs.replace(/^Modalidade:[^\n]*(\n(Tipo Penal|Complexidade|Oitivas|Defesa|Tempo Previsto):[^\n]*)*\n*/,''); r.obs=bl+'\n\n'+r.obs;
   return r;
 }
@@ -2963,13 +2990,15 @@ function renderIA(){
         ${T.preso?`<label class="chk"><input type="checkbox" data-iaf="preso" ${o.preso?'checked':''} ${it.feito?'disabled':''}> preso</label>`:''}
         <span style="margin-left:auto" class="cnt">${esc(trunc(o.arq,40))}</span>
         ${it.feito?'':`<button class="btn sm ib ghost" data-iadel="${ix}" title="Excluir este processo da lista">${ico('lixo',13)}</button>`}
-        ${it.feito?`<span class="pill real" style="min-width:0">${it.feito}</span>`:alvo?(alvo.proc&&o.proc&&o.proc!==alvo.proc?`<span class="pill venc" style="min-width:0" title="O PDF parece ser de outro processo: ${esc(o.proc)}">atenção: nº diferente do cadastrado</span>`:`<span class="pill tf" style="min-width:0">completar esta audiência</span>`):o.existe&&Q.completar?`<span class="pill tf" style="min-width:0" title="${esc(o.existe.data?br(o.existe.data):'no banco')}">completar a já cadastrada${o.existe.data?' ('+br(o.existe.data)+')':''}</span>`:'<span class="pill aij" style="min-width:0">nova no banco</span>'}</div>
+        ${it.feito?`<span class="pill real" style="min-width:0">${it.feito}</span>`:alvo&&alvo.data&&!(alvo.proc&&o.proc&&o.proc!==alvo.proc)?`<span class="pill tf" style="min-width:0" title="Já designada: data, horário e duração continuam os mesmos">completar · mantém ${br(alvo.data)} ${alvo.horaFixa||(horaDe(alvo)?toHora(horaDe(alvo).ini):'')}</span>`:alvo?(alvo.proc&&o.proc&&o.proc!==alvo.proc?`<span class="pill venc" style="min-width:0" title="O PDF parece ser de outro processo: ${esc(o.proc)}">atenção: nº diferente do cadastrado</span>`:`<span class="pill tf" style="min-width:0">completar esta audiência</span>`):o.existe&&Q.completar?`<span class="pill tf" style="min-width:0" title="${esc(o.existe.data?br(o.existe.data):'no banco')}">completar a já cadastrada${o.existe.data?' ('+br(o.existe.data)+')':''}</span>`:'<span class="pill aij" style="min-width:0">nova no banco</span>'}</div>
       <div class="iacr">${o.crimes.length?o.crimes.map(cr=>crimeChip(cr,false)+(todosCrimes().some(t=>t.v===cr)?'':' <i class="cnt">(novo no banco de crimes)</i>')).join(' '):'<span class="cnt">tipo penal não identificado</span>'}</div>
       <div class="iagr">
         <div><h5>${esc(T.papeis[0]||'Réu')}(s) · ${o.reus.length}</h5>${o.reus.map(p=>`<div>${esc(iaUp(p.nome))}${p.preso?' <b class="tred">preso</b>':''}<small>${esc(trunc(p.qualificacao,90))}</small></div>`).join('')||'<div class="cnt">—</div>'}</div>
         <div><h5>Vítima(s) · ${o.vitimas.length}</h5>${o.vitimas.map(p=>`<div>${esc(iaUp(p.nome))}${p.menor?' <b class="tred">menor</b>':''}<small>${esc(trunc(p.endereco,70))}</small></div>`).join('')||'<div class="cnt">—</div>'}</div>
         <div><h5>Testemunhas · ${o.testemunhas.length}</h5>${o.testemunhas.map(p=>`<div>${esc(iaUp(p.nome))}${p.informante?' <i>(inf.)</i>':''} <span class="cnt">· ${esc(p.arrolada_por||'')}</span><small>${esc(trunc(p.cargo,60))}</small></div>`).join('')||'<div class="cnt">—</div>'}</div>
         <div><h5>Defesa · advogados</h5>${o.advs.map(a=>`<div>${esc(a.nome)}<small>${esc(a.tipo)}${a.oab?' · '+esc(a.oab):''}${a.de_quem?' · '+esc(a.de_quem):''}</small></div>`).join('')||'<div class="cnt">—</div>'}</div></div>
+      ${o.tax&&o.tax.informada?`<div class="note ${o.tax.confere?'':'warn'}" style="margin-top:6px"><b>Taxonomia ${o.tax.confere?'confere com a denúncia':'divergente'}</b>${o.tax.cadastrada?` · cadastrada: ${esc(o.tax.cadastrada)}`:''}${o.tax.imputacao?` · imputação: ${esc(o.tax.imputacao)}`:''}${!o.tax.confere&&o.tax.divergencia?`<br>${esc(o.tax.divergencia)}`:''}${!o.tax.confere&&o.tax.sugestao?`<br><b>Sugestão:</b> ${esc(o.tax.sugestao)}`:''}</div>`:''}
+      ${o.pecas&&o.pecas.length?`<details ${o.pecas.length<=8?'open':''}><summary>Peças e IDs localizados (${o.pecas.length})</summary><div class="iapecas">${o.pecas.map(c=>`<div><span>${esc(c.tipo)}${c.desc?` <i class="cnt">— ${esc(trunc(c.desc,60))}</i>`:''}</span><b>${c.id?'ID '+esc(c.id):'<span class="cnt">sem ID</span>'}</b><span class="cnt">${c.paginas?'pág. '+esc(c.paginas):''}${c.data?' · '+esc(c.data):''}</span></div>`).join('')}</div></details>`:''}
       ${o.fatos?`<details><summary>Fatos da denúncia</summary><div class="iafat">${esc(o.fatos)}</div></details>`:''}
       ${o.pend?`<div class="note warn" style="margin-top:6px"><b>Pendências apontadas:</b> ${esc(o.pend)}</div>`:''}</div>`; };
   abrirDialogo(`<div class="cal-hd"><h3 style="margin:0">${ico('ia',18)} ${alvo?'Completar audiência com IA':'Ler processos com IA'}</h3><span class="cnt">${alvo?esc(alvo.proc||''):'Envie um ou vários PDFs; cada um vira uma audiência no banco, pronta para designar.'}</span><button class="btn sm ib" id="iaX" style="margin-left:auto">${ico('x',15)}</button></div>
@@ -3024,7 +3053,7 @@ function renderIA(){
 }
 function iaPromptSite(multi){
   const m=iaModeloJSON();
-  return iaPrompt(true)+`\n\nSignificado dos campos:\n- processo: número CNJ (0000000-00.0000.0.00.0000)\n- tipo_audiencia: um dos códigos da regra 7\n- crimes: lista {nome, artigo}\n- reus / vitimas / testemunhas: listas de pessoas (nome completo em maiúsculas; qualificação, endereço e telefone quando houver)\n- testemunhas.arrolada_por: "MP", "Defesa", "Juízo", "Assistente de acusação" ou "MP e Defesa"\n- advogados.tipo: "Constituído", "Nomeado (dativo)" ou "Defensoria Pública"\n- defesa: "Constituída", "Nomeada", "Defensoria" ou "Não informada"\n- reu_preso: true/false (situação atual)\n- fatos: TEXTO INTEGRAL da narrativa dos fatos (sem resumo)\n- pendencias: o que pode impedir a audiência (citação, intimação, laudo, precatória)\n\nModelo exato da resposta:\n\`\`\`json\n`+JSON.stringify([m],null,1)+`\n\`\`\``;
+  return iaPrompt(true)+`\n\nSignificado dos campos:\n- processo: número CNJ (0000000-00.0000.0.00.0000)\n- tipo_audiencia: um dos códigos da regra 7\n- crimes: lista {nome, artigo}\n- reus / vitimas / testemunhas: listas de pessoas (nome completo em maiúsculas; qualificação, endereço e telefone quando houver)\n- testemunhas.arrolada_por: "MP", "Defesa", "Juízo", "Assistente de acusação" ou "MP e Defesa"\n- advogados.tipo: "Constituído", "Nomeado (dativo)" ou "Defensoria Pública"\n- defesa: "Constituída", "Nomeada", "Defensoria" ou "Não informada"\n- reu_preso: true/false (situação atual)\n- fatos: TEXTO INTEGRAL da narrativa dos fatos (sem resumo)\n- pendencias: o que pode impedir a audiência (citação, intimação, laudo, precatória)\n- pecas: lista {tipo, id, paginas, data, descricao} das peças localizadas (regra 9)\n- taxonomia: {cadastrada, imputacao, confere, divergencia, sugestao} (regra 10)\n\nModelo exato da resposta:\n\`\`\`json\n`+JSON.stringify([m],null,1)+`\n\`\`\``;
 }
 function iaParseVarios(t){
   t=String(t);
@@ -3042,7 +3071,7 @@ function iaParseVarios(t){
   });
   return out;
 }
-function iaModeloJSON(){ return {processo:'',classe:'',assuntos:'',tipo_audiencia:'aij',crimes:[{nome:'',artigo:''}],reus:[{nome:'',qualificacao:'',endereco:'',telefone:'',preso:false,unidade_prisional:''}],vitimas:[{nome:'',qualificacao:'',endereco:'',telefone:'',menor:false}],testemunhas:[{nome:'',cargo:'',endereco:'',telefone:'',arrolada_por:'MP | Defesa | Juízo | MP e Defesa',informante:false}],advogados:[{nome:'',oab:'',tipo:'Constituído | Nomeado (dativo) | Defensoria Pública',de_quem:''}],defesa:'Constituída | Nomeada | Defensoria | Não informada',reu_preso:false,fatos:'',data_fatos:'',numero_bu:'',pendencias:'',paginas:''}; }
+function iaModeloJSON(){ return {processo:'',classe:'',assuntos:'',tipo_audiencia:'aij',crimes:[{nome:'',artigo:''}],reus:[{nome:'',qualificacao:'',endereco:'',telefone:'',preso:false,unidade_prisional:''}],vitimas:[{nome:'',qualificacao:'',endereco:'',telefone:'',menor:false}],testemunhas:[{nome:'',cargo:'',endereco:'',telefone:'',arrolada_por:'MP | Defesa | Juízo | MP e Defesa',informante:false}],advogados:[{nome:'',oab:'',tipo:'Constituído | Nomeado (dativo) | Defensoria Pública',de_quem:''}],defesa:'Constituída | Nomeada | Defensoria | Não informada',reu_preso:false,fatos:'',data_fatos:'',numero_bu:'',pendencias:'',pecas:[{tipo:'Denúncia | Recebimento da denúncia | Resposta à acusação | Rol de testemunhas da acusação | Antecedentes criminais (FAC / certidão) | Laudo pericial | Ciência do MP da audiência | …',id:'',paginas:'',data:'',descricao:''}],taxonomia:{cadastrada:'',imputacao:'',confere:true,divergencia:'',sugestao:''}}; }
 function iaAdicionar(fs){
   const pdfs=fs.filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf'); if(!pdfs.length) return toast('Escolha arquivos PDF.');
   if(fs.length>pdfs.length) toast(`${fs.length-pdfs.length} arquivo(s) ignorado(s) por não serem PDF.`);
@@ -3442,14 +3471,18 @@ async function iniciarSync(mostrarErro){
     agendarPush(); statusSync(); return true;
   }catch(e){ SYNC.on=false; SYNC.erro=msgFB(e); anotarErro(SYNC.erro); statusSync(); if(mostrarErro) toast('Não foi possível sincronizar: '+SYNC.erro); return false; }
 }
+/* JSON com chaves em ordem: o Firestore devolve os campos ordenados alfabeticamente, então a comparação precisa ignorar a ordem */
+function canon(v){ if(Array.isArray(v)) return '['+v.map(canon).join(',')+']'; if(v&&typeof v==='object') return '{'+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}'; return JSON.stringify(v===undefined?null:v); }
 const docId=id=>id.replace(/[/\\.#$\[\]]/g,'_');
 let ULT_TECLA=0; document.addEventListener('keydown',()=>{ ULT_TECLA=Date.now(); },true); document.addEventListener('input',()=>{ ULT_TECLA=Date.now(); },true);
-const digitando=()=>{ const a=document.activeElement; return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&(Date.now()-ULT_TECLA)<3000); };
+const digitando=()=>{ const a=document.activeElement; if(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return false; if((Date.now()-ULT_TECLA)<3000) return true;
+  /* com o cursor num campo da ficha ou de uma janela, não redesenha por baixo (só adia, no máximo 45 s) */
+  return !!(a.closest('#drawer,dialog')&&(Date.now()-ULT_TECLA)<45000); };
 let ROWS_PEND=null, rowsT=null;
 function aplicarLinhas(rows,inicial){
   if(!inicial&&digitando()){ ROWS_PEND=(ROWS_PEND||[]).concat(rows); clearTimeout(rowsT); rowsT=setTimeout(()=>{ const r=ROWS_PEND; ROWS_PEND=null; if(r&&r.length) aplicarLinhas(r); },1200); return; }
   SYNC.aplicando=true; let mudou=false; const novasMsgs=[];
-  rows.forEach(row=>{ const id=row.id, d=row.data, s=d?JSON.stringify(d):null;
+  rows.forEach(row=>{ const id=row.id, d=row.data, s=d?canon(d):null;
     if(d&&SB[id]===s) return; if(PEND.has(id)) return;
     if(id==='config'&&d){ DB.config=d; SB[id]=s; mudou=true; }
     else if(id==='agenda'&&d){ DB.dias=d.dias||{}; DB.ordemManual=d.ordemManual||{}; SB[id]=s; mudou=true; }
@@ -3471,7 +3504,7 @@ function aplicarLinhas(rows,inicial){
     DB.registros.forEach(r=>{ if(r.H==null||r.nivel==null) recalcular(r); }); acl().logins.forEach(a=>garantirPessoa(a.u));
     try{ localStorage.setItem(CHAVE,JSON.stringify(DB)); }catch(e){}
     if(typeof estadoAtual==='function') estadoBase=estadoAtual();
-    if(LOGADO){ renderTudo(); if(drId&&byId(drId)&&!inicial&&!digitando()) renderDrawer(byId(drId)); if(chatAberto) renderChat(); renderChatBadge(); }
+    if(LOGADO){ renderTudo(); if(drId&&byId(drId)&&!inicial&&!digitando()&&rows.some(x=>x.id==='r_'+drId)) renderDrawer(byId(drId)); if(chatAberto) renderChat(); renderChatBadge(); }
     if(novasMsgs.length&&LOGADO){ const m=novasMsgs[novasMsgs.length-1]; if(!chatAberto||chatCanal!==m.canal){ if(m.canal==='geral'||m.canal.includes(EU)) toastMsg(m); } }
   }
   SYNC.aplicando=false;
@@ -3483,7 +3516,7 @@ async function empurrar(){
   if(!SYNC.on||pushPend) return; pushPend=true; ultimoPush=Date.now(); const fs=SYNC.fs;
   try{
     const ops=[], del=[], grandes=[];
-    const põe=(id,data)=>{ const s=JSON.stringify(data); if(s.length>700000){ grandes.push(id); return; } if(SB[id]===s) return; SB[id]=s; PEND.add(id); ops.push([id,docId(id),{d:data,por:EU,em:new Date().toISOString()}]); };
+    const põe=(id,data)=>{ const s=canon(data); if(s.length>700000){ grandes.push(id); return; } if(SB[id]===s) return; SB[id]=s; PEND.add(id); ops.push([id,docId(id),{d:data,por:EU,em:new Date().toISOString()}]); };
     DB.registros.forEach(r=>{ if(DB.excluidos[r.id]) return; põe('r_'+r.id,r); });
     Object.keys(SB).forEach(id=>{ if(id.startsWith('r_')&&!byId(id.slice(2))){ const rid=id.slice(2); if(!DB.excluidos[rid]) DB.excluidos[rid]=new Date().toISOString(); delete SB[id]; del.push(docId(id)); } });
     põe('excluidos',{itens:DB.excluidos});
